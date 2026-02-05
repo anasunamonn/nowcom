@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>게시판 관리 - 나우컴 관리자</title>
+  <meta name="base-path" content="../">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="site-logo"><a href="../index.html">나래씨엔에스</a></h1>
+      <nav class="top-nav">
+        <a href="images.html">이미지 수정</a>
+        <a href="boards.html">게시판 관리</a>
+        <a href="../index.html" target="_blank">메인 보기</a>
+        <a href="#" id="logout-btn">로그아웃</a>
+      </nav>
+    </div>
+  </header>
+  <div class="admin-wrap">
+    <h1>게시판 관리</h1>
+    <p>각 게시판의 글을 공개/비공개 처리하거나 수정·삭제할 수 있습니다. 비공개 글은 관리자만 볼 수 있으며, 공개 시 전면 게시판에 노출됩니다.</p>
+    <div id="admin-msg" class="admin-msg" style="display:none;"></div>
+    <div class="form-group">
+      <label>게시판 선택</label>
+      <select id="board-select">
+        <option value="worklist">컴퓨터 렌탈</option>
+        <option value="qa">견적문의</option>
+        <option value="price-list">임대가격표</option>
+        <option value="pds">기술지원</option>
+        <option value="print">제품 리뷰</option>
+      </select>
+    </div>
+    <div id="board-posts">
+      <p>불러오는 중...</p>
+    </div>
+  </div>
+  <div id="edit-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:100; align-items:center; justify-content:center;">
+    <div style="background:#fff; padding:1.5rem; border-radius:8px; max-width:500px; width:90%;">
+      <h3>글 수정</h3>
+      <input type="hidden" id="edit-board">
+      <input type="hidden" id="edit-id">
+      <div class="form-group">
+        <label>제목</label>
+        <input type="text" id="edit-title" style="width:100%; padding:0.5rem;">
+      </div>
+      <div class="form-group">
+        <label>작성자</label>
+        <input type="text" id="edit-author" style="width:100%; padding:0.5rem;">
+      </div>
+      <div class="form-group">
+        <label>내용</label>
+        <textarea id="edit-content" rows="6" style="width:100%; padding:0.5rem;"></textarea>
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" id="edit-isPublic"> 공개 (게시판에 노출)</label>
+      </div>
+      <button type="button" class="btn" id="edit-save">저장</button>
+      <button type="button" class="btn btn-secondary" id="edit-cancel">취소</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var base = '../';
+      var msgEl = document.getElementById('admin-msg');
+      function showMsg(text, type) {
+        msgEl.textContent = text;
+        msgEl.className = 'admin-msg ' + (type || 'info');
+        msgEl.style.display = 'block';
+      }
+      function authCheck(cb) {
+        fetch(base + 'api/check-auth', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (data) {
+          if (data.ok) cb(true);
+          else { showMsg('로그인이 필요합니다.', 'error'); setTimeout(function () { window.location.href = base + 'admin/login.html'; }, 1500); cb(false); }
+        }).catch(function () { showMsg('서버 연결 실패.', 'error'); cb(false); });
+      }
+      document.getElementById('logout-btn').addEventListener('click', function (e) {
+        e.preventDefault();
+        fetch(base + 'api/logout', { method: 'POST', credentials: 'include' }).then(function () { window.location.href = base + 'admin/login.html'; });
+      });
+      function formatDate(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+      }
+      function loadBoard(boardId) {
+        var wrap = document.getElementById('board-posts');
+        wrap.innerHTML = '<p>불러오는 중...</p>';
+        fetch(base + 'api/board/' + encodeURIComponent(boardId), { credentials: 'include' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            var posts = (data.posts || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+            if (posts.length === 0) {
+              wrap.innerHTML = '<p>등록된 글이 없습니다.</p>';
+              return;
+            }
+            var html = '<table class="admin-board-table"><thead><tr><th>제목</th><th>작성자</th><th>날짜</th><th>공개</th><th>관리</th></tr></thead><tbody>';
+            posts.forEach(function (p) {
+              html += '<tr data-id="' + (p.id || '') + '">';
+              html += '<td>' + (p.title || '').substring(0, 40) + (p.title && p.title.length > 40 ? '…' : '') + '</td>';
+              html += '<td>' + (p.author || '') + '</td>';
+              html += '<td>' + formatDate(p.date) + '</td>';
+              html += '<td><span class="badge ' + (p.isPublic ? 'badge-public">공개' : 'badge-private">비공개') + '</span></td>';
+              html += '<td>';
+              html += '<button type="button" class="btn btn-small ' + (p.isPublic ? 'btn-secondary' : '') + '" data-action="toggle" data-id="' + p.id + '">' + (p.isPublic ? '비공개' : '공개하기') + '</button>';
+              html += '<button type="button" class="btn btn-small" data-action="edit" data-id="' + p.id + '">수정</button>';
+              html += '<button type="button" class="btn btn-small btn-secondary" data-action="delete" data-id="' + p.id + '">삭제</button>';
+              html += '</td></tr>';
+            });
+            html += '</tbody></table>';
+            wrap.innerHTML = html;
+            wrap.querySelectorAll('[data-action="toggle"]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-id');
+                var row = wrap.querySelector('tr[data-id="' + id + '"]');
+                var isPublic = row.querySelector('.badge-public');
+                var nextPublic = !isPublic;
+                fetch(base + 'api/board/' + encodeURIComponent(boardId) + '/' + encodeURIComponent(id), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ isPublic: nextPublic }),
+                  credentials: 'include'
+                }).then(function (r) { return r.json(); }).then(function (data) {
+                  if (data.ok) { showMsg(nextPublic ? '공개 처리되었습니다.' : '비공개 처리되었습니다.', 'success'); loadBoard(boardId); }
+                });
+              });
+            });
+            wrap.querySelectorAll('[data-action="edit"]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-id');
+                var post = posts.find(function (p) { return p.id === id; });
+                if (!post) return;
+                document.getElementById('edit-board').value = boardId;
+                document.getElementById('edit-id').value = id;
+                document.getElementById('edit-title').value = post.title || '';
+                document.getElementById('edit-author').value = post.author || '';
+                document.getElementById('edit-content').value = post.content || '';
+                document.getElementById('edit-isPublic').checked = !!post.isPublic;
+                document.getElementById('edit-modal').style.display = 'flex';
+              });
+            });
+            wrap.querySelectorAll('[data-action="delete"]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                if (!confirm('이 글을 삭제하시겠습니까?')) return;
+                var id = btn.getAttribute('data-id');
+                fetch(base + 'api/board/' + encodeURIComponent(boardId) + '/' + encodeURIComponent(id), {
+                  method: 'DELETE',
+                  credentials: 'include'
+                }).then(function (r) { return r.json(); }).then(function (data) {
+                  if (data.ok) { showMsg('삭제되었습니다.', 'success'); loadBoard(boardId); }
+                });
+              });
+            });
+          })
+          .catch(function () { wrap.innerHTML = '<p>목록을 불러올 수 없습니다.</p>'; });
+      }
+      document.getElementById('edit-modal').style.display = 'none';
+      document.getElementById('edit-modal').style.alignItems = 'center';
+      document.getElementById('edit-modal').style.justifyContent = 'center';
+      document.getElementById('edit-cancel').addEventListener('click', function () {
+        document.getElementById('edit-modal').style.display = 'none';
+      });
+      document.getElementById('edit-save').addEventListener('click', function () {
+        var boardId = document.getElementById('edit-board').value;
+        var id = document.getElementById('edit-id').value;
+        fetch(base + 'api/board/' + encodeURIComponent(boardId) + '/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: document.getElementById('edit-title').value,
+            author: document.getElementById('edit-author').value,
+            content: document.getElementById('edit-content').value,
+            isPublic: document.getElementById('edit-isPublic').checked
+          }),
+          credentials: 'include'
+        }).then(function (r) { return r.json(); }).then(function (data) {
+          if (data.ok) {
+            showMsg('수정되었습니다.', 'success');
+            document.getElementById('edit-modal').style.display = 'none';
+            loadBoard(boardId);
+          }
+        });
+      });
+      document.getElementById('board-select').addEventListener('change', function () {
+        loadBoard(this.value);
+      });
+      authCheck(function (ok) {
+        if (!ok) return;
+        loadBoard(document.getElementById('board-select').value);
+      });
+    })();
+  </script>
+</body>
+</html>

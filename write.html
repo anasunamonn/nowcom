@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>글쓰기 - 나우컴</title>
+  <meta name="base-path" content="">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="site-logo"><a href="index.html">나래씨엔에스</a></h1>
+      <div class="top-tel">Tel 1566.5832 | 010.3419.0245</div>
+      <nav class="top-nav"><a href="admin/login.html">관리자</a></nav>
+    </div>
+  </header>
+  <div class="main-nav-wrap"><nav class="main-nav" id="main-nav"></nav></div>
+  <div class="main-wrap">
+    <aside class="left-sidebar">
+      <div class="sidebar-box">
+        <h3>견적문의</h3>
+        <a href="qa.html">견적문의</a>
+        <a href="tel:010-3419-0245">고객센터 010-3419.0245</a>
+      </div>
+    </aside>
+    <main class="main-content board-page">
+      <h2 id="write-title">글쓰기</h2>
+      <p class="write-notice">관리자가 아닌 경우 작성한 글은 <strong>비공개</strong>로 저장되며, 관리자 승인 후 게시판에 공개됩니다.</p>
+      <div id="write-msg" class="admin-msg" style="display:none;"></div>
+      <form id="write-form">
+        <input type="hidden" name="board" id="write-board" value="">
+        <div class="form-group">
+          <label>작성자 <span class="required">*</span></label>
+          <input type="text" name="author" id="write-author" placeholder="이름 또는 닉네임" maxlength="50">
+        </div>
+        <div class="form-group">
+          <label>제목 <span class="required">*</span></label>
+          <input type="text" name="title" id="write-title-input" placeholder="제목" required maxlength="200">
+        </div>
+        <div class="form-group">
+          <label>내용</label>
+          <textarea name="content" id="write-content" rows="10" placeholder="내용을 입력하세요."></textarea>
+        </div>
+        <div class="form-group">
+          <label>이미지 첨부</label>
+          <p class="write-notice small">컴퓨터에 있는 사진을 선택하면 업로드됩니다. (jpg, png, gif, webp / 최대 5MB)</p>
+          <input type="file" id="write-image-input" accept="image/jpeg,image/png,image/gif,image/webp" style="margin-bottom:0.5rem;">
+          <div id="write-image-list" class="write-image-list"></div>
+        </div>
+        <button type="submit" class="btn">등록</button>
+        <a href="#" id="write-back" class="btn btn-secondary">목록으로</a>
+      </form>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <p><strong>나우컴</strong> 인천광역시 부평구 마장로 410번길 6 (4층)</p>
+    <p class="footer-tel">1566.5832 010.3419.0245</p>
+    <p><a href="qa.html">견적문의</a> <a href="tel:010-3419.0245">고객센터</a></p>
+    <p>Copyright nowCom All Right Reserved &copy; <span id="year"></span></p>
+  </footer>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      var boardNames = { worklist: '컴퓨터 렌탈', qa: '견적문의', 'price-list': '임대가격표', pds: '기술지원', print: '제품 리뷰' };
+      var params = new URLSearchParams(window.location.search);
+      var board = params.get('board') || 'qa';
+      if (!boardNames[board]) board = 'qa';
+      document.getElementById('write-board').value = board;
+      document.getElementById('write-title').textContent = boardNames[board] + ' - 글쓰기';
+      var backLink = document.getElementById('write-back');
+      backLink.href = (board === 'price-list' ? 'price-list.html' : board + '.html');
+      var form = document.getElementById('write-form');
+      var msgEl = document.getElementById('write-msg');
+      var uploadedImages = [];
+      function showMsg(text, type) {
+        msgEl.textContent = text;
+        msgEl.className = 'admin-msg ' + (type || 'info');
+        msgEl.style.display = 'block';
+      }
+      // file:// 로 열었으면 안내 메시지
+      if (window.location.protocol === 'file:') {
+        showMsg('파일을 직접 열었습니다. 터미널에서 cd C:\\Users\\owner\\nowcom 후 npm start 실행하고, 브라우저 주소창에 http://localhost:3000 을 입력해 접속한 뒤 글쓰기를 이용하세요.', 'error');
+      }
+      function getApiUrl(path) {
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          return window.location.origin + (path.charAt(0) === '/' ? path : '/' + path);
+        }
+        return path;
+      }
+      document.getElementById('write-image-input').addEventListener('change', function () {
+        var input = this;
+        if (!input.files || !input.files[0]) return;
+        var file = input.files[0];
+        if (file.size > 5 * 1024 * 1024) { showMsg('이미지는 5MB 이하여야 합니다.', 'error'); input.value = ''; return; }
+        var fd = new FormData();
+        fd.append('image', file);
+        fetch(getApiUrl('api/upload-board-image'), { method: 'POST', body: fd })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            input.value = '';
+            if (data.ok && data.url) {
+              uploadedImages.push(data.url);
+              var wrap = document.getElementById('write-image-list');
+              var div = document.createElement('div');
+              div.className = 'write-image-preview';
+              div.innerHTML = '<img src="' + data.url + '" alt=""><button type="button" class="btn-remove-image" data-url="' + data.url + '">삭제</button>';
+              wrap.appendChild(div);
+              div.querySelector('.btn-remove-image').addEventListener('click', function () {
+                var u = this.getAttribute('data-url');
+                uploadedImages = uploadedImages.filter(function (x) { return x !== u; });
+                div.remove();
+              });
+            } else {
+              showMsg(data.error || '업로드에 실패했습니다.', 'error');
+            }
+          })
+          .catch(function () { showMsg('이미지 업로드 중 오류가 발생했습니다.', 'error'); input.value = ''; });
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (window.location.protocol === 'file:') {
+          showMsg('서버 주소로 접속한 뒤 다시 시도하세요. (http://localhost:3000)', 'error');
+          return;
+        }
+        var title = (document.getElementById('write-title-input').value || '').trim();
+        if (!title) { showMsg('제목을 입력하세요.', 'error'); return; }
+        var url = getApiUrl('api/board/' + encodeURIComponent(board));
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: title,
+            author: (document.getElementById('write-author').value || '').trim(),
+            content: (document.getElementById('write-content').value || '').trim(),
+            images: uploadedImages
+          }),
+          credentials: 'include'
+        }).then(function (r) {
+          return r.text().then(function (text) {
+            try { return JSON.parse(text); } catch (e) {
+              if (r.status === 404) {
+                return { ok: false, error: '404 - API를 찾을 수 없습니다. Live Server·기타 미리보기 서버를 끄고, 터미널에서 cd C:\\Users\\owner\\nowcom 후 npm start 를 실행한 뒤, 주소창에 http://localhost:3000 을 직접 입력해 접속하세요.' };
+              }
+              return { ok: false, error: '응답 오류 (HTTP ' + r.status + ')' };
+            }
+          });
+        }).then(function (data) {
+          if (data && data.ok) {
+            showMsg(data.isPublic ? '글이 등록되었습니다.' : '글이 등록되었습니다. 관리자 승인 후 게시판에 공개됩니다.', 'success');
+            setTimeout(function () {
+              window.location.href = (board === 'price-list' ? 'price-list.html' : board + '.html');
+            }, 1500);
+          } else {
+            showMsg(data && data.error ? data.error : ('등록 실패 (서버 응답 확인)'), 'error');
+          }
+        }).catch(function (err) {
+          showMsg('서버에 연결할 수 없습니다. (1) 터미널에서 npm start 실행 (2) 브라우저 주소가 http://localhost:3000 인지 확인. 오류: ' + (err.message || ''), 'error');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

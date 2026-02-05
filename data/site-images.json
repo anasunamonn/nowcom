@@ -1,0 +1,23 @@
+{
+  "heroTitle": "수정가능한 문구",
+  "slider": [
+    {
+      "url": "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+      "title": "수정가능한 문구",
+      "link": "#"
+    },
+    {
+      "url": "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+      "title": "수정가능한 문구",
+      "link": "#"
+    }
+  ],
+  "gallery": [
+    "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+    "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+    "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+    "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+    "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg",
+    "http://localhost:3000/uploads/board/b-1770273742887-y7re572vje.jpg"
+  ]
+}

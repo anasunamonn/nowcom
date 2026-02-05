@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>관리자 로그인 - 나우컴</title>
+  <meta name="base-path" content="../">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="site-logo"><a href="../index.html">나래씨엔에스</a></h1>
+      <nav class="top-nav"><a href="../index.html">홈으로</a></nav>
+    </div>
+  </header>
+  <div class="admin-wrap">
+    <h1>관리자 로그인</h1>
+    <div id="login-msg" class="admin-msg" style="display:none;"></div>
+    <form id="login-form">
+      <div class="form-group">
+        <label>비밀번호</label>
+        <input type="password" name="password" id="login-password" required placeholder="관리자 비밀번호">
+      </div>
+      <button type="submit" class="btn">로그인</button>
+    </form>
+    <p><a href="../index.html" class="btn btn-secondary">메인으로</a></p>
+  </div>
+  <script>
+    (function () {
+      var form = document.getElementById('login-form');
+      var msgEl = document.getElementById('login-msg');
+      var base = '../';
+      function showMsg(text, type) {
+        msgEl.textContent = text;
+        msgEl.className = 'admin-msg ' + (type || 'info');
+        msgEl.style.display = 'block';
+      }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pwd = document.getElementById('login-password').value;
+        fetch(base + 'api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwd })
+        }).then(function (r) { return r.json(); }).then(function (data) {
+          if (data.ok) {
+            showMsg('로그인되었습니다. 이미지 관리로 이동합니다.', 'success');
+            setTimeout(function () { window.location.href = base + 'admin/images.html'; }, 800);
+          } else {
+            showMsg(data.error || '비밀번호가 올바르지 않습니다.', 'error');
+          }
+        }).catch(function () {
+          showMsg('서버에 연결할 수 없습니다. node server.js 로 서버를 실행한 뒤 다시 시도하세요.', 'error');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

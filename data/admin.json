@@ -1,0 +1,4 @@
+{
+  "password": "admin123",
+  "note": "실제 운영 시 반드시 비밀번호 변경. server.js에서 process.env.ADMIN_PASSWORD 우선 사용"
+}

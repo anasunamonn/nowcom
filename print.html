@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>제품 리뷰 - 나우컴</title>
+  <meta name="base-path" content="">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-board-id="print" data-board-title="제품 리뷰">
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="site-logo"><a href="index.html">나래씨엔에스</a></h1>
+      <div class="top-tel">Tel 1566.5832 | 010.3419.0245</div>
+      <nav class="top-nav"><a href="admin/login.html">관리자</a></nav>
+    </div>
+  </header>
+  <div class="main-nav-wrap"><nav class="main-nav" id="main-nav"></nav></div>
+  <div class="main-wrap">
+    <aside class="left-sidebar">
+      <div class="sidebar-box">
+        <h3>견적문의</h3>
+        <a href="qa.html">견적문의</a>
+        <a href="tel:010-3419-0245">고객센터 010-3419.0245</a>
+      </div>
+    </aside>
+    <main class="main-content board-page">
+      <h2>제품 리뷰</h2>
+      <p>렌탈 가능한 PC, 노트북 제품 소개입니다.</p>
+      <table class="board-list">
+        <thead>
+          <tr><th class="num">번호</th><th class="title">제목</th><th class="author">작성자</th><th class="date">날짜</th></tr>
+        </thead>
+        <tbody id="board-list-body">
+          <tr><td colspan="4" class="text-center">불러오는 중...</td></tr>
+        </tbody>
+      </table>
+      <p id="board-list-empty" style="display:none;" class="board-empty">등록된 글이 없습니다.</p>
+      <p style="margin-top:1rem;"><a href="write.html?board=print" class="btn">글쓰기</a></p>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <p><strong>나우컴</strong> 인천광역시 부평구 마장로 410번길 6 (4층)</p>
+    <p class="footer-tel">1566.5832 010.3419.0245</p>
+    <p><a href="qa.html">견적문의</a> <a href="tel:010-3419.0245">고객센터</a></p>
+    <p>Copyright nowCom All Right Reserved &copy; <span id="year"></span></p>
+  </footer>
+  <script src="js/common.js"></script>
+  <script src="js/board-list.js"></script>
+</body>
+</html>

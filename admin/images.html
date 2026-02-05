@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>전면부 상품 이미지 수정 - 나우컴 관리자</title>
+  <meta name="base-path" content="../">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <h1 class="site-logo"><a href="../index.html">나래씨엔에스</a></h1>
+      <nav class="top-nav">
+        <a href="images.html">이미지 수정</a>
+        <a href="boards.html">게시판 관리</a>
+        <a href="../index.html" target="_blank">메인 보기</a>
+        <a href="#" id="logout-btn">로그아웃</a>
+      </nav>
+    </div>
+  </header>
+  <div class="admin-wrap">
+    <h1>전면부 상품 이미지 수정</h1>
+    <p>메인 페이지에 노출되는 슬라이더·히어로 문구·갤러리 이미지를 수정합니다. 저장 후 메인 페이지에서 확인하세요.</p>
+    <div id="admin-msg" class="admin-msg" style="display:none;"></div>
+    <form id="images-form">
+      <h2>히어로 문구 (메인 타이틀)</h2>
+      <div class="form-group">
+        <label>문구</label>
+        <input type="text" name="heroTitle" id="heroTitle" value="컴퓨터렌탈은 나우컴" style="max-width:400px;">
+      </div>
+      <h2>슬라이더 카드 (2개)</h2>
+      <p><strong style="color:#2980b9;">권장 이미지 크기: 400 x 180 px</strong></p>
+      <p>메인 상단 2개 카드의 이미지 URL, 제목, 링크를 입력하세요.</p>
+      <div id="slider-fields"></div>
+      <h2>갤러리 이미지 (6장)</h2>
+      <p><strong style="color:#2980b9;">권장 이미지 크기: 600 x 400 px (3:2 비율)</strong></p>
+      <p>메인 하단 상품 갤러리 이미지 URL 6개. 각 입력란에 이미지 주소를 넣거나, "파일 선택"으로 업로드하세요.</p>
+      <div id="gallery-fields"></div>
+      <button type="submit" class="btn">저장하기</button>
+    </form>
+    <p><a href="../index.html" class="btn btn-secondary">메인으로</a></p>
+  </div>
+  <script>
+    (function () {
+      var base = '../';
+      var msgEl = document.getElementById('admin-msg');
+      function showMsg(text, type) {
+        msgEl.textContent = text;
+        msgEl.className = 'admin-msg ' + (type || 'info');
+        msgEl.style.display = 'block';
+      }
+      function authCheck(cb) {
+        fetch(base + 'api/check-auth').then(function (r) { return r.json(); }).then(function (data) {
+          if (data.ok) cb(true); else { showMsg('로그인이 필요합니다.', 'error'); setTimeout(function () { window.location.href = base + 'admin/login.html'; }, 1500); cb(false); }
+        }).catch(function () { showMsg('서버 연결 실패.', 'error'); cb(false); });
+      }
+      document.getElementById('logout-btn').addEventListener('click', function (e) {
+        e.preventDefault();
+        fetch(base + 'api/logout', { method: 'POST' }).then(function () { window.location.href = base + 'admin/login.html'; });
+      });
+      function renderSliderFields(data) {
+        var arr = data.slider || [{ url: '', title: '', link: '#' }, { url: '', title: '', link: '#' }];
+        var html = arr.slice(0, 2).map(function (s, i) {
+          return '<div class="form-group"><label>슬라이더 ' + (i + 1) + ' - 이미지 URL</label>' +
+            '<input type="url" name="slider_' + i + '_url" value="' + (s.url || '') + '" placeholder="https://...">' +
+            '<label>제목</label><input type="text" name="slider_' + i + '_title" value="' + (s.title || '') + '">' +
+            '<label>링크</label><input type="text" name="slider_' + i + '_link" value="' + (s.link || '#') + '"></div>';
+        }).join('');
+        document.getElementById('slider-fields').innerHTML = html;
+      }
+      function renderGalleryFields(data) {
+        var arr = data.gallery || [];
+        while (arr.length < 6) arr.push('');
+        var html = arr.slice(0, 6).map(function (url, i) {
+          return '<div class="form-group"><label>갤러리 ' + (i + 1) + ' - 이미지 URL</label>' +
+            '<input type="url" name="gallery_' + i + '" value="' + (url || '') + '" placeholder="https://... 또는 업로드 후 주소">' +
+            '<input type="file" accept="image/*" name="gallery_file_' + i + '" data-index="' + i + '"> <small>선택 시 해당 URL이 업로드 경로로 바뀝니다.</small></div>';
+        }).join('');
+        document.getElementById('gallery-fields').innerHTML = html;
+        Array.prototype.forEach.call(document.querySelectorAll('input[type="file"][name^="gallery_file_"]'), function (input) {
+          input.addEventListener('change', function () {
+            var idx = this.getAttribute('data-index');
+            var urlInput = document.querySelector('input[name="gallery_' + idx + '"]');
+            if (!this.files || !this.files[0]) return;
+            var fd = new FormData();
+            fd.append('image', this.files[0]);
+            fetch(base + 'api/upload', { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (res) {
+              if (res.url) urlInput.value = res.url;
+              else alert(res.error || '업로드 실패');
+            });
+          });
+        });
+      }
+      authCheck(function (ok) {
+        if (!ok) return;
+        fetch(base + 'api/site-images').then(function (r) { return r.json(); }).then(function (data) {
+          document.getElementById('heroTitle').value = data.heroTitle || '컴퓨터렌탈은 나우컴';
+          renderSliderFields(data);
+          renderGalleryFields(data);
+        });
+      });
+      document.getElementById('images-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var form = this;
+        var payload = {
+          heroTitle: form.heroTitle.value,
+          slider: [0, 1].map(function (i) {
+            return { url: form['slider_' + i + '_url'].value, title: form['slider_' + i + '_title'].value, link: form['slider_' + i + '_link'].value || '#' };
+          }),
+          gallery: [0, 1, 2, 3, 4, 5].map(function (i) { return form['gallery_' + i].value; })
+        };
+        fetch(base + 'api/site-images', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) { return r.json(); }).then(function (data) {
+          if (data.ok) showMsg('저장되었습니다. 메인 페이지를 새로고침하여 확인하세요.', 'success');
+          else showMsg(data.error || '저장 실패', 'error');
+        }).catch(function () { showMsg('저장 중 오류가 발생했습니다.', 'error'); });
+      });
+    })();
+  </script>
+</body>
+</html>
