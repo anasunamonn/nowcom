@@ -32,8 +32,9 @@
     var showContent = document.body.getAttribute('data-board-show-content') === '1';
     tbody.innerHTML = posts.map(function (p, i) {
       var num = posts.length - i;
+      var privateBadge = p.isPublic ? '' : '<span style="color:#e74c3c; font-size:0.8em; margin-left:0.5em;">[비공개]</span>';
       var row = '<tr><td class="num">' + num + '</td><td class="title">';
-      row += '<a href="' + basePath + 'view.html?board=' + encodeURIComponent(boardId) + '&id=' + encodeURIComponent(p.id) + '">' + escapeHtml(p.title) + '</a>';
+      row += '<a href="' + basePath + 'view.html?board=' + encodeURIComponent(boardId) + '&id=' + encodeURIComponent(p.id) + '">' + escapeHtml(p.title) + '</a>' + privateBadge;
       row += '</td><td class="author">' + escapeHtml(p.author) + '</td><td class="date">' + formatDate(p.date) + '</td></tr>';
       return row;
     }).join('');

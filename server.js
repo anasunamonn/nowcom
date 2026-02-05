@@ -90,7 +90,10 @@ app.use(express.json());
 app.use(session({
   name: 'nowcom_session',
   keys: [process.env.SESSION_SECRET || 'nowcom-secret-change-in-production'],
-  maxAge: 24 * 60 * 60 * 1000
+  maxAge: 24 * 60 * 60 * 1000,
+  sameSite: 'lax',
+  httpOnly: true,
+  secure: false  // localhost에서는 false, HTTPS 사용 시 true로 변경
 }));
 
 app.use('/uploads', express.static(UPLOAD_DIR));
@@ -152,15 +155,14 @@ app.post('/api/upload', upload.single('image'), function (req, res) {
   res.json({ url: '/uploads/' + req.file.filename });
 });
 
-// 게시판 API (비공개: 관리자 외 글쓰기는 isPublic false로 저장)
+// 게시판 API (비공개 글도 목록에 포함, 단 상세보기는 관리자만)
 app.get('/api/board/:boardId', function (req, res) {
   var boardId = req.params.boardId;
   if (BOARD_IDS.indexOf(boardId) === -1) return res.status(404).json({ error: '게시판 없음' });
   var boards = readBoards();
   var list = boards[boardId] || [];
-  var isAdmin = req.session && req.session.admin;
-  var posts = (isAdmin ? list : list.filter(function (p) { return p.isPublic; }))
-    .slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+  // 모든 글을 목록에 포함 (isPublic 정보와 함께)
+  var posts = list.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
   res.json({ posts: posts });
 });
 
@@ -183,7 +185,7 @@ app.post('/api/board/:boardId', function (req, res) {
       content: content,
       images: images,
       date: new Date().toISOString(),
-      isPublic: isAdmin ? (body.isPublic !== false) : false
+      isPublic: false  // 모든 글은 기본 비공개, 관리자가 공개 처리
     };
     var boards = readBoards();
     if (!Array.isArray(boards[boardId])) boards[boardId] = [];
@@ -199,18 +201,44 @@ app.post('/api/board/:boardId', function (req, res) {
 app.get('/api/board/:boardId/:postId', function (req, res) {
   var boardId = req.params.boardId;
   var postId = req.params.postId;
+  // #region agent log
+  var debugLog1 = {location:'server.js:GET-post',message:'글 상세 요청',data:{boardId:boardId,postId:postId,hasSession:!!req.session,isAdmin:!!(req.session&&req.session.admin)},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H1-H2'};
+  console.log('[DEBUG]', JSON.stringify(debugLog1));
+  try { require('fs').appendFileSync(__dirname + '/debug.log', JSON.stringify(debugLog1)+'\n'); } catch(e){ console.log('로그 쓰기 실패:', e.message); }
+  // #endregion
   if (BOARD_IDS.indexOf(boardId) === -1) return res.status(404).json({ error: '게시판 없음' });
   var boards = readBoards();
   var list = boards[boardId] || [];
   var post = list.find(function (p) { return p.id === postId; });
   if (!post) return res.status(404).json({ error: '글 없음' });
   var isAdmin = req.session && req.session.admin;
-  if (!post.isPublic && !isAdmin) return res.status(403).json({ error: '비공개 글입니다.' });
+  // #region agent log
+  var debugLog2 = {location:'server.js:GET-post-check',message:'비공개 체크',data:{postId:postId,isPublic:post.isPublic,isAdmin:isAdmin,willBlock:(!post.isPublic && !isAdmin)},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H1-H2'};
+  console.log('[DEBUG]', JSON.stringify(debugLog2));
+  try { require('fs').appendFileSync(__dirname + '/debug.log', JSON.stringify(debugLog2)+'\n'); } catch(e){ console.log('로그 쓰기 실패:', e.message); }
+  // #endregion
+  if (!post.isPublic && !isAdmin) {
+    // #region agent log
+    var debugLog3 = {location:'server.js:GET-post-403',message:'비공개 차단됨',data:{postId:postId},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H1'};
+    console.log('[DEBUG]', JSON.stringify(debugLog3));
+    try { require('fs').appendFileSync(__dirname + '/debug.log', JSON.stringify(debugLog3)+'\n'); } catch(e){ console.log('로그 쓰기 실패:', e.message); }
+    // #endregion
+    return res.status(403).json({ error: '비공개 글입니다.' });
+  }
+  // #region agent log
+  var debugLog4 = {location:'server.js:GET-post-200',message:'글 반환',data:{postId:postId,isPublic:post.isPublic},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H1-H2'};
+  console.log('[DEBUG]', JSON.stringify(debugLog4));
+  try { require('fs').appendFileSync(__dirname + '/debug.log', JSON.stringify(debugLog4)+'\n'); } catch(e){ console.log('로그 쓰기 실패:', e.message); }
+  // #endregion
   res.json(post);
 });
 
 app.patch('/api/board/:boardId/:postId', function (req, res) {
-  if (!req.session || !req.session.admin) return res.status(401).json({ ok: false, error: '관리자만 수정할 수 있습니다.' });
+  console.log('PATCH 요청:', req.params.boardId, req.params.postId, 'admin:', !!(req.session && req.session.admin), 'body:', req.body);
+  if (!req.session || !req.session.admin) {
+    console.log('PATCH 실패: 관리자 세션 없음');
+    return res.status(401).json({ ok: false, error: '관리자만 수정할 수 있습니다.' });
+  }
   var boardId = req.params.boardId;
   var postId = req.params.postId;
   if (BOARD_IDS.indexOf(boardId) === -1) return res.status(404).json({ error: '게시판 없음' });
@@ -219,10 +247,12 @@ app.patch('/api/board/:boardId/:postId', function (req, res) {
   var idx = list.findIndex(function (p) { return p.id === postId; });
   if (idx === -1) return res.status(404).json({ error: '글 없음' });
   var body = req.body || {};
+  console.log('PATCH 수정 전:', JSON.stringify(list[idx]));
   if (body.title !== undefined) list[idx].title = (body.title || '').trim() || list[idx].title;
   if (body.author !== undefined) list[idx].author = (body.author || '').trim() || list[idx].author;
   if (body.content !== undefined) list[idx].content = (body.content || '').trim();
   if (body.isPublic !== undefined) list[idx].isPublic = !!body.isPublic;
+  console.log('PATCH 수정 후:', JSON.stringify(list[idx]));
   writeBoards(boards);
   res.json({ ok: true });
 });
@@ -253,4 +283,8 @@ app.listen(port, function () {
   console.log('나우컴 서버: http://localhost:' + port);
   console.log('연결 테스트: http://localhost:' + port + '/api/ping');
   console.log('관리자: http://localhost:' + port + '/admin/login.html (기본 비밀번호: admin123)');
+  // #region agent log
+  console.log('[DEBUG] 서버 시작됨 - 디버그 로그 활성화');
+  try { require('fs').writeFileSync(__dirname + '/debug.log', '{"message":"서버시작","timestamp":' + Date.now() + '}\n'); console.log('[DEBUG] 로그 파일 생성 성공'); } catch(e){ console.log('[DEBUG] 로그 파일 생성 실패:', e.message); }
+  // #endregion
 });
